@@ -7,6 +7,7 @@ Mechanisms from my local AI security lab and carefully bounded course notes. The
 | [Local Ollama chat over HTTP](concepts/local-ollama-chat/notes.md) | What crosses the application-to-model API boundary? | Lab source; response reported |
 | [FastAPI request and response boundaries](concepts/fastapi-request-boundaries/notes.md) | What did the API validate, and what did a 200 actually prove? | Lab source |
 | [Keyword document retrieval](concepts/keyword-document-retrieval/notes.md) | How was a document selected, and what search cases fail? | Lab source; local retrieval check |
+| [Semantic document retrieval](concepts/semantic-document-retrieval/notes.md) | How does embedding similarity beat exact keywords, and where does it still misfire? | Lab source; 3 unit tests passed; 3 integration tests defined |
 | [RAG grounding and failure tracing](concepts/rag-grounding/notes.md) | Did retrieval, context construction, and generation each succeed? | Lab source; reported debugging run |
 | [Retrieved content as untrusted input](concepts/retrieved-content-trust-boundary/notes.md) | Where could source text cross an instruction boundary? | Lab source; untested threat model |
 | [Prompt Security browser deployment and controls](concepts/prompt-security-browser-controls/notes.md) | What deployment and enforcement paths are actually in the notes? | Course notes; not deployed here |

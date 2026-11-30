@@ -1,15 +1,30 @@
 # RAG Grounding And Failure Tracing
 
-- A plausible generated answer is not evidence that retrieval found the right source or that the model ever saw it.
+- A smooth AI answer only means the model wrote fluent text—it does not prove retrieval found the right policy or that the model read it.
 
-## The pipeline I built
+## How it works
 
-The client sends `prompt` (natural-language question) and `keyword` (search phrase) separately to `POST /ollama/chat`. The route calls `retrieve_Document(request.keyword)`, stops early when no policy is found, then inserts the returned policy and employee question into a **user-role** Ollama message. A system-role message asks for policy-grounded answers. This is a working keyword-retrieval-plus-generation prototype; it does not infer search terms, embed text, rank vectors, cite source offsets, or prove a response faithful to the source by itself.
+Think of RAG as a relay race with four handoffs: **HTTP request → document retrieval → message assembly → model answer**. If any handoff drops the baton, the app can still return `200 OK` with a confident, wrong answer.
 
-## The failure that exposed the boundaries
+In `app/main.py`, `POST /ollama/chat` fetches the best matching policy first, bails out early on `"No document found."`, and then packs both the policy text and the user's question into the model's `user` message:
 
-During iterative AI-assisted implementation, redundant retrieval calls and malformed message assembly made the application look more complete than it was. The API returned 200 and the model produced fluent text, yet the answer was wrong. Tracing the values showed that retrieval had been passed the whole employee question instead of the separate keyword; the model saw `"No document found."` rather than the remote-work policy. The current route passes `request.keyword`, removes the duplicate messages, and prints limited context previews for debugging. A subsequent model answer correctly identified the policy's **up to $65/month** home-internet allowance (reported lab observation; source inspection independently verifies the policy text and retrieval behavior, not that historical generation run).
+```python
+if document == "No document found.":
+    return {"response": "No matching company policy was found."}
 
-Keep four checks separate: **HTTP transaction → document retrieval → model context construction → evidence-grounded answer**. `No document found` should not be presented as if a corporate policy was found. Conversely, receiving a document is not proof the answer faithfully reflects it. Debug previews of the full prompt/policy are useful with synthetic data but would be a logging exposure with real organizational content.
+messages = [
+    {"role": "system", "content": "Answer using the supplied company policy. If missing, say so."},
+    {"role": "user", "content": f"Company policy document:\n{document}\n\nEmployee question:\n{prompt}"},
+]
+```
 
-Evidence: `app/main.py`, `app/retrieval.py`, `data/policies/remote_work_policy.md`; the earlier wrong/right response sequence comes from the hands-on account, not versioned tests. Related: [Keyword retrieval](/cabinet/ai-security/keyword-document-retrieval/) and [retrieved-content trust boundary](/cabinet/ai-security/retrieved-content-trust-boundary/).
+Separating the **system rule** ("only use the policy") from the **user payload** (the policy text + question) makes it easy to inspect what the model actually received.
+
+## What can go wrong
+
+- **Search got the wrong input:** During earlier keyword-RAG testing, passing the full employee question into `retrieve_Document()` returned `"No document found."` while the API still returned `200`. Printing a short `document[:200]` preview before calling Ollama caught the silent miss.
+- **Duplicate or mangled messages:** Redundant retrieval calls and extra message entries made the prompt look right at a glance while hiding broken context. Printing the final `messages[-1]["content"][:500]` confirms what crossed the wire.
+- **Debug logs leak real data:** Preview prints are safe for synthetic Northstar policies, but logging raw prompts or documents in production exposes private data.
+- **Retrieval ≠ faithfulness:** Receiving the right policy still does not prove the model quoted it accurately without a separate grounding check.
+
+Evidence: `app/main.py`, `app/retrieval.py`, `app/semantic_retrieval.py`, and `data/policies/remote_work_policy.md` in `ai-security-lab`; the earlier miss-then-fix sequence is a lab observation, not a versioned test. Related: [Keyword document retrieval](/cabinet/ai-security/keyword-document-retrieval/), [Semantic document retrieval](/cabinet/ai-security/semantic-document-retrieval/), and [Retrieved content as untrusted input](/cabinet/ai-security/retrieved-content-trust-boundary/).
