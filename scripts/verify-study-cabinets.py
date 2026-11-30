@@ -7,7 +7,7 @@ import re
 root = Path(__file__).resolve().parents[1]
 errors = []
 
-for cabinet in ("ai-security", "security-platforms"):
+for cabinet in ("ai-security", "security-platforms", "python", "git"):
     base = root / "cabinets" / cabinet
     index = base / "README.md"
     notes = sorted((base / "concepts").glob("*/notes.md"))

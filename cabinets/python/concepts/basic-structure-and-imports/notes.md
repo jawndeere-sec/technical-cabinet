@@ -1,6 +1,6 @@
 # Basic Structure And Imports
 
-- Python runs files top-to-bottom—use `if __name__ == "__main__":` so importing a helper doesn't accidentally run the script's main code, and run tools with `python -m` so Python sees your project root.
+- Wrap script entrypoints in `if __name__ == "__main__":` so importing a helper function doesn't accidentally run the whole script.
 
 ## How it works
 
