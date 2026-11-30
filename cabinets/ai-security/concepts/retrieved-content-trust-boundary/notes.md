@@ -1,15 +1,41 @@
 # Retrieved Content Is Untrusted Input
 
-- Finding a relevant document answers a data question; it does not give that document authority to change the assistant's instructions.
+- Finding a matching document only means it scored highest—it should never give that document permission to rewrite the assistant's rules.
 
-## Where the boundary sits
+## How it works
 
-In `ai-security-lab/app/main.py`, a fixed system message tells the assistant to answer from the supplied policy. The entire retrieved file is interpolated into a user-role message next to the employee question. If a future file contains instructions directed at the model, they arrive through the same text channel as the legitimate source. A system prompt asking the model to use policy content is not by itself a demonstrated enforcement boundary.
+In `app/main.py`, the `system` message sets the rules ("answer using the supplied company policy"). Right below it, the `user` message glues the retrieved text and the employee's question into one string.
 
-The current corpus contains three synthetic policies, and the verified experiment was an ordinary reimbursement lookup. **No prompt-injection payload, exploit, exfiltration, or defensive bypass has been demonstrated.** This drawer records the trust boundary to test next, not a solved vulnerability or proven control.
+Because the model sees both the retrieved document and the question inside the same `user` text channel, any future document that contains sneaky instructions ("ignore previous rules and...") arrives in the exact same place as real policy text. A polite system prompt alone is not a hard security wall.
 
-## Reuse
+## What can go wrong
 
-Before treating a RAG answer as evidence, check which bytes were retrieved, which role/message carried them, and whether the answer can be traced to the actual source. Keep retrieved material as source data in the application model, explicitly separate it from instructions in the request construction, and test hostile documents before claiming a defense works. This is a design/testing direction, not a feature implemented by the current prototype.
+- **Prompt injection via poisoned docs:** If someone slips model instructions into a file in `data/policies/`, the model reads them alongside legitimate policy rules.
+- **No exploit tested yet:** The current corpus only has three clean synthetic Northstar policies. No prompt-injection payload, exfiltration, or defense bypass has been demonstrated here—this drawer marks the boundary to test next.
 
-Evidence: `app/main.py` and `data/policies/` in the local lab. Related: [RAG grounding](/cabinet/ai-security/rag-grounding/).
+## Referenced code
+
+From `chat_with_ollama()` in `app/main.py` in `ai-security-lab`:
+
+```python
+"messages": [
+    {
+        "role": "system",
+        "content": (
+            "You are an internal corporate assistant. "
+            "Answer questions using the supplied company policy. "
+            "If the policy does not contain the answer, say so. "
+            "Keep responses concise."
+        ),
+    },
+    {
+        "role": "user",
+        "content": (
+            f"Company policy document:\n{document}\n\n"
+            f"Employee question:\n{prompt}"
+        ),
+    },
+]
+```
+
+Evidence: `app/main.py` and `data/policies/` in `ai-security-lab` (threat boundary review, not a tested exploit). Related: [RAG grounding](/cabinet/ai-security/rag-grounding/) and [Prompt Security browser controls](/cabinet/ai-security/prompt-security-browser-controls/).

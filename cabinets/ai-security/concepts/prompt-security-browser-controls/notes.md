@@ -1,17 +1,21 @@
 # Prompt Security: Browser Deployment And Controls
 
-- My course notes describe a browser-extension deployment and policy controls; they do **not** specify an API proxy architecture or prove coverage of every AI integration.
+- A browser extension watches prompts typed into web AI tools—it is not an API gateway and does not cover desktop apps, IDEs, or backend API traffic.
 
-## Deployment path from the notes
+## How it works
 
-The *Technical Deployment of Prompt Security* note starts with browser/OS compatibility and endpoint readiness, then scopes an MDM rollout of the extension to target groups. It names Jamf, JumpCloud, and Intune as management examples. The operational check is not merely “pushed a profile”: verify the extension is active in supported browsers, observe initial AI activity, check policy application, and pilot before organization-wide rollout. Browser coverage is a course-note claim, not a device-by-device compatibility test I ran.
+Think of this as a checkpoint right inside the browser tab before a prompt leaves the user's machine:
 
-## Enforcement described in study material
+```text
+MDM push (Jamf / JumpCloud / Intune) → Verify extension active → Pilot & observe AI traffic → Enforce PII redaction / block rules
+```
 
-The *Demonstrating and Enforcing Security W/O Productivity Loss* note describes detecting/redacting PII in browser prompts before submission, placeholders intended to preserve utility, user education pop-ups, role-based policies, and blocking prohibited content. The SaaS notes discuss controls around embedded GenAI in apps such as Notion or Salesforce but do not explain the interception/integration mechanism. Do not equate a browser extension with an API gateway or assume the same control point covers desktop, IDE, SaaS, and custom application traffic.
+According to the course notes, the rollout starts by checking OS/browser support, pushing the extension via MDM to a pilot group, and verifying the extension actually reports activity before turning on organization-wide rules. Once active, it can redact PII with placeholders, show user-education pop-ups, apply role-based rules, and block banned content.
 
-## Implementation questions to keep open
+## What can go wrong
 
-For a real deployment, establish which traffic path each integration observes, what data is inspected before leaving the organization, how identity/group scope reaches policy, and how to verify redaction/blocking without leaking sensitive prompt content into logs. These are validation questions, **not** controls deployed or tested in this lab. The notes give no concrete proxy configuration, fail-open/fail-closed behavior, or troubleshooting trace; request implementation evidence before claiming those details.
+- **Pushing MDM ≠ active protection:** A green MDM profile status does not prove the extension is enabled in the browser or seeing traffic.
+- **Blind spots outside the browser:** A browser extension cannot inspect CLI tools, IDE copilots, or custom backend API calls.
+- **Missing deployment details:** The study notes mention SaaS controls (like Notion or Salesforce) and redaction, but include no proxy config, fail-open/fail-closed behavior, or troubleshooting logs.
 
-Source: Apple Notes, *Technical Deployment of Prompt Security*, *Demonstrating and Enforcing Security W/O Productivity Loss*, *Securing GenAI in Leading SaaS Apps*, and *Accelerating the Prompt Security Pipeline*. Course-derived, not independently deployed. Related: [Retrieved-content trust boundary](/cabinet/ai-security/retrieved-content-trust-boundary/) and [SentinelOne platform controls](/cabinet/security-platforms/sentinelone-response-and-remoteops/).
+Evidence: Apple Notes (*Technical Deployment of Prompt Security*, *Demonstrating and Enforcing Security W/O Productivity Loss*, *Securing GenAI in Leading SaaS Apps*, *Accelerating the Prompt Security Pipeline*). Study notes only—no lab code or live deployment was tested. Related: [Retrieved content as untrusted input](/cabinet/ai-security/retrieved-content-trust-boundary/) and [SentinelOne response and RemoteOps](/cabinet/security-platforms/sentinelone-response-and-remoteops/).

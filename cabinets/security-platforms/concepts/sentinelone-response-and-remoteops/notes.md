@@ -1,13 +1,19 @@
 # SentinelOne Response And RemoteOps
 
-- Custom detection rules, automatic response actions, and remote endpoint scripts have different scopes and failure modes.
+- Custom detection rules (STAR) and remote endpoint scripts (RemoteOps) are different tools with different blast radii.
 
-## What the technical-driver note says
+## How it works
 
-**Storyline Active Response (STAR)** is described as pushing custom rules to a fleet or subset, with alert or process-kill actions when matching activity appears. **Remote Script Orchestration / RemoteOps** is described as running scripts on endpoints to collect forensic artifacts or perform response actions across multiple machines. STAR is a rule-and-match path; RemoteOps supplies remote scripted endpoint action. These notes do not establish how scripts are triggered or approved, nor provide a tested rule syntax, script example, audit trail, or deployment procedure.
+The study notes separate automated rule actions from hands-on remote scripting:
 
-## Operational distinction
+- **Storyline Active Response (STAR):** Pushes custom detection rules to a fleet or group and triggers an **alert** or **process kill** when activity matches.
+- **Remote Script Orchestration / RemoteOps:** Runs scripts remotely across endpoints to collect forensic artifacts or perform cleanup actions.
 
-For either path, pin down the scope before making a claim: which endpoint group receives the rule/script, what condition triggers an action, what data is collected, and how can the action and result be verified? The notes describe the capabilities, not an observed fleet test. An alert-only rule, a kill action, and a remote collection script should not be collapsed into “the platform automatically remediates everything.”
+Before running either, pin down four things: **which endpoints**, **what trigger**, **what data/action**, and **how you verify the result**.
 
-Source: Apple Notes, *SentinelOne Pre-Sales/Tech Fundamentals - Introduction to SentinelOne…*. Course-derived; no STAR rule or RemoteOps execution was performed for this drawer. Related: [Detection context](/cabinet/security-platforms/sentinelone-detection-context/) and [Prompt Security browser controls](/cabinet/ai-security/prompt-security-browser-controls/).
+## What can go wrong
+
+- **Collapsing alert, kill, and script:** Treating STAR alerts, automated kills, and RemoteOps scripts as "the platform auto-remediates everything" hides very different operational risks.
+- **Missing approval & syntax details:** The notes describe the features, not rule syntax, script examples, approval gates, or audit logs—confirm those in a real tenant before relying on them.
+
+Evidence: Apple Notes (*Introduction to SentinelOne Technical Drivers*). Study notes only—no STAR rule, RemoteOps script, or fleet test was executed. Related: [SentinelOne detection context](/cabinet/security-platforms/sentinelone-detection-context/) and [Prompt Security browser controls](/cabinet/ai-security/prompt-security-browser-controls/).

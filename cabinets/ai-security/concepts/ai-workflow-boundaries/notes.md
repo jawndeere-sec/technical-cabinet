@@ -1,17 +1,22 @@
 # Mapping AI Workflows And Ownership
 
-- Decide what each step produces and who is accountable before deciding where an AI tool fits.
+- Decide what each step produces and who owns the sign-off before you decide where AI fits.
 
-## Start with the work, not the feature
+## How it works
 
-Turn a loose request into concrete inputs, outputs, audience, cadence, and acceptance checks. Have a second pass look for ambiguous wording and requirements the first pass may have missed. Only then map the workflow. Synthesis and reversible drafts can be good AI-assisted steps; calculations should run against real data and be checked; risk appetite, approvals, and irreversible actions remain with the responsible person. A reusable Skill can stabilize a procedure, but it does not remove the need to validate the result.
+Before adding AI to a workflow, map the work into concrete steps with inputs, outputs, and an owner:
 
-## The handoff failure to watch
+```text
+AI drafts / summarizes  →  Code computes numbers  →  Human approves & sends
+(reversible)               (verifiable)              (accountable)
+```
 
-Delegation can creep: a good draft does not authorize the model to approve or send it. A step labeled “AI drafts, human reviews” has become automation if nobody actually performs that review. Evaluate each step's risk on its own instead of granting the next step to AI because the previous one went well. When a small internal prototype becomes something others depend on for uptime, security, or integrations, that is a signal for engineering ownership rather than another round of prompting.
+Use AI for synthesis and reversible drafts, use real code for calculations, and keep risk decisions, approvals, and irreversible actions with a human owner. Have a second pass check the workflow map for vague wording or missed edge cases.
 
-## Reuse boundary
+## What can go wrong
 
-Keep the human decision and evidence-check gates visible in the workflow map. This is a **course-derived design pattern** from study notes, not a workflow I deployed or a claim of completed Anthropic certification.
+- **Approval creep:** A great draft does not mean the model is ready to click "send" on its own—judge each step's risk separately.
+- **Fake human-in-the-loop:** A step labeled *"AI drafts, human reviews"* silently becomes full automation the moment people start approving drafts without reading them.
+- **Prototype outgrowing prompts:** When a small script becomes something others rely on for uptime, security, or integrations, it needs real engineering ownership—not another prompt tweak.
 
-Source: Apple Notes, *Claude Certified Associate - Module 4*. Related: [Task specification](/cabinet/ai-security/task-specification-and-context/) and [output verification](/cabinet/ai-security/ai-output-verification/).
+Evidence: Apple Notes (*Claude Certified Associate - Module 4*). Study notes only—not a deployed workflow, lab code test, or claim of completed Anthropic certification. Related: [Task specification and context budgets](/cabinet/ai-security/task-specification-and-context/) and [Verifying AI output against evidence](/cabinet/ai-security/ai-output-verification/).

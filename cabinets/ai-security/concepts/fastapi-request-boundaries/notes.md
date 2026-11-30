@@ -1,15 +1,49 @@
 # FastAPI Request And Response Boundaries
 
-- An HTTP success code, a parsed request, a retrieved policy, and a correct answer are four different observations.
+- Getting `200 OK` from FastAPI only means the route finished without crashing—it does not prove the input was safe, the policy matched, or the model answered truthfully.
 
-## The actual contract
+## How it works
 
-`app/main.py` declares a Pydantic `ChatRequest` with two `str` fields: `prompt` (the employee question) and `keyword` (the retrieval phrase). FastAPI exposes synchronous `POST /ollama/chat` with that request model and `async GET /retrieve/` with a query parameter. The latter calls a synchronous file-reading function; declaring a route `async` does not make that work asynchronous.
+FastAPI uses Pydantic models (`ChatRequest` and `EmbedRequest`) as a front-door bouncer. If the incoming JSON is missing `prompt` or `text`, or sends the wrong type, FastAPI rejects it before your code runs.
 
-Both routes return Python dictionaries, which FastAPI serializes to JSON. The POST route returns `{"response": "No matching company policy was found."}` when retrieval misses, rather than sending an Ollama request. It does not set a distinct status code for that case. Beyond declaring strings, the schema has no length, allowed-value, or nonblank constraints.
+Once inside the route, each endpoint returns a plain Python dictionary that FastAPI turns into JSON:
+- **`POST /ollama/chat`:** Calls `retrieve_semantic(request.prompt)`, returns `{"response": "No matching company policy was found."}` early on a miss, or forwards the result to Ollama.
+- **`GET /retrieve/`:** Calls `retrieve_Document(keyword)` and returns `{"document": result}`.
+- **`POST /embed/`:** Sends `request.text` to `nomic-embed-text` and returns `{"dimensions": len(vector), "embedding": vector}`.
 
-## Boundary to keep
+## What can go wrong
 
-The POST route's `requests.post` returns an HTTP response object, not a Python dictionary; only `response.json()` parses the body. Its code then indexes `message.content` without checking the HTTP status, adding a timeout, or catching transport/parse errors. An HTTP 200 from the application can therefore show that this route returned normally without showing that the answer was grounded. When extending the prototype, test transport, retrieval, context, and output separately rather than treating one status code as an end-to-end test.
+- **No input limits:** `ChatRequest` and `EmbedRequest` only check that fields are `str`—they allow empty strings, huge payloads, and whitespace.
+- **`async` label on blocking code:** `GET /retrieve/` is declared `async def`, even though `retrieve_Document()` does synchronous disk reads that block the event loop.
+- **200 OK hides a miss:** When no policy matches in `/ollama/chat`, the route still returns HTTP `200` with a fallback string instead of a distinct status code.
+- **Unhandled upstream errors:** `/embed/` calls `response.raise_for_status()` with `timeout=120`, while `/ollama/chat` has no timeout or status check.
 
-Evidence: `app/main.py`, `app/retrieval.py`. This is an implementation review, not a tested error-status matrix. Related: [Local Ollama chat](/cabinet/ai-security/local-ollama-chat/) and [RAG grounding](/cabinet/ai-security/rag-grounding/).
+## Referenced code
+
+From `app/main.py` in `ai-security-lab`:
+
+```python
+class ChatRequest(BaseModel):
+    prompt: str
+
+class EmbedRequest(BaseModel):
+    text: str
+
+@app.get("/retrieve/")
+async def retrieve(keyword: str):
+    result = retrieve_Document(keyword)
+    return {"document": result}
+
+@app.post("/embed/")
+def embed(request: EmbedRequest):
+    url = "http://localhost:11434/api/embed"
+    headers = {"Content-Type": "application/json"}
+    data = {"model": "nomic-embed-text", "input": request.text}
+
+    response = requests.post(url, headers=headers, json=data, timeout=120)
+    response.raise_for_status()
+    vector = response.json()["embeddings"][0]
+    return {"dimensions": len(vector), "embedding": vector}
+```
+
+Evidence: `app/main.py` and `app/retrieval.py` in `ai-security-lab` (implementation review, not an automated HTTP status-code test suite). Related: [Local Ollama chat](/cabinet/ai-security/local-ollama-chat/) and [RAG grounding](/cabinet/ai-security/rag-grounding/).

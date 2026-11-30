@@ -1,17 +1,25 @@
 # Task Specification And Context Budgets
 
-- Better answers often come from specifying the task and its evidence, not from pretending the model became smarter between prompts.
+- Better AI answers usually come from giving clearer instructions and tighter context—not from hoping the model got smarter.
 
-## A prompt as a working specification
+## How it works
 
-My *Claude Certified Associate – Module 2* study note separates **role, context, task, constraints, and output format**. A one-off question may only need a task; an analytical deliverable benefits from the audience, source material, exclusion boundaries, and expected shape. When an answer is generic, check what context was missing; when it performs the wrong action, check the task verb; when format or scope drifts, check constraints. Larger work is better split into verifiable stages than packed into one instruction.
+Treat a prompt like a five-part work order you can hand to a teammate:
 
-## Context and capability are separate decisions
+```text
+Role:        Who is doing the work
+Context:     The source files or facts to use
+Task:        The exact action verb (summarize, compare, extract)
+Constraints: What to leave out or never guess
+Format:      The shape of the output (table, bullets, JSON)
+```
 
-Module 1 distinguishes a conversation's finite context from persistent workspace instructions/reference files and reusable procedures. A model can sound confident while being wrong; a Skill can make a procedure more consistent without making output deterministic. Context summaries compress older detail, so an important early condition may need to be rechecked against a primary source. Independently, a local model's advertised window can be too small for an agent's memory plus tool instructions before a real task begins; more machine RAM does not extend that model's window.
+When an output feels generic, check **Context**; when it does the wrong thing, check **Task**; when it wanders out of bounds, check **Constraints**. For big tasks, split the work into small stages with clear outputs instead of stuffing everything into one giant prompt.
 
-## Reuse boundary
+## What can go wrong
 
-Use the five-part checklist to diagnose an underspecified request and define an observable result for each stage. Use source checks for facts, rather than treating fluent text as verification. These are **course-derived study notes plus a local context-limit observation**, not proof of a completed Anthropic certification, Claude tool-use/MCP implementation, or measured prompting experiment.
+- **Compaction drops early rules:** Long conversations summarize older messages, so key constraints at the top can fade unless you keep them in a persistent file or re-check the primary source.
+- **Skills aren't deterministic:** A reusable Skill keeps a workflow consistent, but the model can still slip and needs verification.
+- **Context window ≠ system RAM:** Adding more RAM to a local Mac does not expand a local model's context window—if memory + tool instructions fill the window, the task fails before it starts.
 
-Source: Apple Notes, *Claude Certified Associate - Module 1* and *Module 2*. Related: [RAG grounding](/cabinet/ai-security/rag-grounding/).
+Evidence: Apple Notes (*Claude Certified Associate - Module 1* and *Module 2*) plus a local context-limit observation. Study notes only—not a lab code test or a claim of completed Anthropic certification. Related: [RAG grounding](/cabinet/ai-security/rag-grounding/) and [Verifying AI output against evidence](/cabinet/ai-security/ai-output-verification/).

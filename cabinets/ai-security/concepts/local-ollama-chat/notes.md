@@ -1,15 +1,52 @@
 # Local Ollama Chat Over HTTP
 
-- The model server and the application server are separate: FastAPI assembles a request, Ollama performs inference, and the application parses its response.
+- FastAPI and Ollama are two separate programs: FastAPI builds the JSON request, Ollama runs the model, and FastAPI parses the reply.
 
-## What I used
+## How it works
 
-In `ai-security-lab/app/main.py`, `POST /ollama/chat` builds a JSON request for `http://localhost:11434/api/chat` with model `qwen3:14b`, `stream: false`, `think: false`, and two messages. The **system** message gives the assistant its policy-answering task; the **user** message contains the retrieved policy text and the employee's question. There is no assistant-role message in this request and no persistent chat history in the route. `think: false` is a setting on this Ollama call, not a general reasoning-mode configuration for every app.
+Calling a local model is just an HTTP `POST` to `http://localhost:11434/api/chat`. You send a dictionary with the model name (`qwen3:14b`), `stream: False` (give me the whole answer at once), `think: False` (skip visible reasoning), and a `messages` list.
 
-`requests.post(url, headers=headers, json=data)` serializes the Python dictionary as JSON. The returned object is an HTTP `Response`; `response.json()` parses its body into a Python dictionary. The app then reads `result["message"]["content"]`. A separate standalone client in `app/ollama_client.py` calls `raise_for_status()` before parsing, but the FastAPI route does not.
+The `messages` list has two roles:
+- **`system`:** Sets the rules ("you are an internal corporate IT assistant").
+- **`user`:** Holds the actual question (or retrieved policy + question).
 
-## Gotcha and reuse
+`requests.post()` returns an HTTP `Response` object, not a Python dictionary. Calling `response.json()` turns that HTTP body into a dictionary so you can read `result["message"]["content"]`.
 
-The working route makes synchronous HTTP calls without a timeout or explicit status check. A model-server failure, malformed JSON, or missing response key is not handled as a controlled application error. `stream: false` simplifies parsing by returning a single response; it does not prove low latency or concurrency safety. Keep the app/model boundary visible whenever debugging whether the **retrieved document**, the **request messages**, or the **model answer** went wrong.
+## What can go wrong
 
-Evidence: `app/main.py`, `app/ollama_client.py` in the local AI security lab. GPU-only execution and the successful policy answer were reported during the lab; those observations are not established by these source files alone. Related: [RAG grounding](/cabinet/ai-security/rag-grounding/).
+- **No status check in the FastAPI route:** `app/ollama_client.py` calls `response.raise_for_status()` so bad HTTP codes fail loudly, but `POST /ollama/chat` in `app/main.py` does not—nor does it set a timeout.
+- **Missing keys crash the route:** If Ollama returns an error JSON without `"message"`, indexing `result["message"]["content"]` raises a `KeyError` instead of a clean error message.
+- **No chat memory:** Neither script stores conversation history; every request starts fresh.
+
+## Referenced code
+
+From `app/ollama_client.py` in `ai-security-lab`:
+
+```python
+import requests
+
+url = "http://localhost:11434/api/chat"
+headers = {"Content-Type": "application/json"}
+data = {
+    "model": "qwen3:14b",
+    "think": False,
+    "stream": False,
+    "messages": [
+        {
+            "role": "system",
+            "content": "You are an internal corporate IT assistant. Reply concisely but naturally.",
+        },
+        {
+            "role": "user",
+            "content": "Explain in clear English how a RAG application works.",
+        },
+    ],
+}
+
+response = requests.post(url, headers=headers, json=data)
+response.raise_for_status()
+result = response.json()
+print(result["message"]["content"])
+```
+
+Evidence: `app/ollama_client.py` and `app/main.py` in `ai-security-lab`. GPU execution and the model's answer were observed during the lab, not asserted by the source files alone. Related: [FastAPI request boundaries](/cabinet/ai-security/fastapi-request-boundaries/) and [RAG grounding](/cabinet/ai-security/rag-grounding/).
