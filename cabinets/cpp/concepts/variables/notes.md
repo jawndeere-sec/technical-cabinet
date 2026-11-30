@@ -1,45 +1,41 @@
-# The C++ Type System
+# Variables, State, And Formatting
 
-- C++ is an object-oriented language.
-- Objects have state and behavior - Think of a light switch for example.
-- You can describe the STATE as the condition the switch is in - on or off.
-- You can also describe the BEHAVIOR of the switch - does it move from one state (on) to another (off) or is it a dimmer with many different states between the two?
-- C++ is STRONGLY TYPED - which means each object has a predetermined data type.
+- C++ is strongly typed: every variable has a fixed type at compile time, and initializing it sets its starting state (like a light switch starting `on` or `off`).
 
-## Variables
-- If you name an object, it's called a variable.
-- You declare variables by providing their type, their name and then a semicolon;
-- You initialize variables by declaring them.
-- Object intialization establishes an object's state.
-- In C++, you want to use Uniform initialization like int num1 {42};
-- You can assign variables equal to the result of math expressions like int lucky_number = num1 / 6
+## How it works
 
-## Conditional Statements
-- Conditional statements allow you to make decisions.
-- They rest on Boolean expressions - they evaluate to True or False.
-- You can build Boolean expressions with comparison operators (== , !=, >, <, >=, <=)
-- You write interesting programs with this logic using condition statements like if or while.
-- In if statements, if the Boolean evaluates to true, then the nested statement executes, otherwise it doesn't.
-- You can nest multiple statements together to execute, you call this a COMPOUND STATEMENT.
+Use curly-brace **uniform initialization** (`int num{42};`) instead of `=` when declaring variables—it prevents accidental narrowing conversions (like silently chopping off decimals).
 
-## Printf format specifiers (a list)
-- Here’s the short list you actually need in 95% of cases - NOT EXHAUSTIVE:
-- Integers
-%d → signed int
-%u → unsigned int
-%ld → signed long
-%lu → unsigned long
-%lld → signed long long
-%llu → unsigned long long
-- Floating Point
-%f → float or double
-%lf → technically for double, but in printf %f already expects a double
-Important nuance:
-When you pass a float to printf, it is automatically promoted to double.
-- Characters & Strings
-%c → char
-%s → const char*
-- Pointers
-%p → pointer (e.g., void*)
-- Size_t
-%zu → size_t
+Conditionals (`if`, `while`) evaluate Boolean expressions (`==`, `!=`, `<`, `>`, `<=`, `>=`) to `true` or `false`.
+
+Quick `printf` cheat sheet for 95% of cases:
+
+```text
+%d   signed int          %f / %g   float or double (float promotes to double)
+%u   unsigned int        %c / %s   char / const char*
+%ld  signed long         %p        pointer (void*)
+%lld signed long long    %zu       size_t (from sizeof)
+```
+
+## What can go wrong
+
+- **Uninitialized variables hold garbage:** `int num3;` without `{0}` leaves whatever random bits were already in memory.
+- **Mismatched `printf` specifier:** Passing a `size_t` to `%d` instead of `%zu` produces compiler warnings or garbled output.
+
+## Referenced code
+
+From `variables.cpp`:
+
+```cpp
+int num2{42};
+char ch2{'A'};
+int num4{0};
+
+void printsizeoftype() {
+    printf("Size of int: %zu\n", sizeof(int));
+    printf("Size of size_t: %zu\n", sizeof(size_t));
+    printf("Size of void*: %zu\n", sizeof(void*));
+}
+```
+
+Evidence: [`variables.cpp`](variables.cpp), verified via `make verify` in `cabinets/cpp`. Related: [Types](../types/notes.md).

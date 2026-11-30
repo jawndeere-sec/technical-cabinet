@@ -1,38 +1,38 @@
-# User-Defined Types in C++
-- Surprising no one, user-defined types are types that the user can define.
+# User-Defined Types
 
-## Enumerations
-- The simplest.
-- The values that an enumeration can take are restricted to a set of possible values.
-- Excellent for modelling categorical concepts.
+- User-defined types let you bundle fixed categories (`enum class`) or mixed fields (`struct`) under one name instead of juggling loose variables.
 
-## Classes
-- More fully featured types that give you flexibility to pair data and functions.
-- Classes that only contain data are called "plain-old-data" classes.
+## How it works
 
-## Unions
-- Boutique user-defined type.
-- All members share the same memory location.
-- Unions are dangerous and easy to misuse.
+- **`enum class` (scoped categories):** Restricts a variable to named choices (backed by integers under the hood) so you write `Race::Turian` instead of guessing what magic number `2` means.
+- **`struct` (plain-old-data):** Groups different types together in sequential memory. Order members from largest to smallest to avoid wasted padding, and read/write fields with `.` (`dune.pages = 704;`).
+- **`union`:** Makes every member share the exact same memory slot—rarely needed and easy to misuse.
 
-### Enumeration Types
-- Declare enums using keyword enum class, followed by the type name and a listing og the values it can take.
-- The values are arbitrary alphanumeric strings that will represent whatever categories you want to represent.
-- Under the hood these values are just integers.
-- However, these allow you to write safer, more expressive code by using programmer-defined types rather than integeres that could mean anything.
-- To intialize an enumeration variable to a value, use the name of the type, followed by two colons (::) and the desired value.
+## What can go wrong
 
-### Plain-old-data Classes (PODs)
-- Classes are user-defined types that contain data and functions.
-- They are the heart and soul of C++ that allow you to express yourself.
-- Plain-old-date classes are simple containers. 
-- Think of them as a sort of array of elements of potentially DIFFERENT types.
-- Each element within a class is called a MEMBER.
-- PODs are C compatible, they are efficiently represented in memory, and you can employ machine instructions that are highly efficient to copy/move them.
-- C++ also guarantees that members will be sequential in memory.
-- In general, you should order members from largest to smallest within POD definitions.
-- Every POD begins with the keyword struct followed by the PODs desired name.
-- Next, list the members types and names.
-- So in usertypes.cpp, you can see we created a POD by using struct Book{}.
-- To access or set one of those members, you use dot-operators.
-- So if I create a Book object Dune, I can set the page count by using dune.pages
+- **Unscoped integer magic:** Using raw `int` codes instead of `enum class` lets invalid numbers slip past the compiler.
+- **Unions overwrite active data:** Reading the wrong union member interprets raw bits as the wrong type.
+- **Uninitialized `struct` fields:** Declaring `Book dune;` without `{}` leaves unset fields like `year` or `hardcover` holding garbage until assigned.
+
+## Referenced code
+
+From `user-defined-types.cpp`:
+
+```cpp
+enum class Race { Human, Turian, Salarian, Krogan, Asari, Geth, Quarian };
+
+struct Book {
+    char name[256];
+    int year;
+    int pages;
+    bool hardcover;
+};
+
+void favorite_book() {
+    Book dune;
+    dune.pages = 704;
+    printf("Dune has %d pages in it.\n", dune.pages);
+}
+```
+
+Evidence: [`user-defined-types.cpp`](user-defined-types.cpp), verified via `make verify` in `cabinets/cpp`. Related: [Classes](../classes/notes.md).

@@ -1,80 +1,34 @@
-# BASIC STRUCTURE NOTES 
-- You write C++ source code into source files.
-- You then use a compiler to convert your C++ into executable machine code.
-- Helloworld.cpp is our first C++ source file and introduces multiple concepts.
+# Basic Structure
 
-## Main()
-- C++ programs have a single entry point called the main() function.
-- In C++, functions are blocks of code that take inputs, execute instructions, and return results.
-- Within main, you call functions and then program exit, returning the value indicated to the OS.
+- You write C++ in source files, and a compiler pipeline turns those files into an executable your OS can run—one translation unit at a time.
 
-## Libraries
-- Libraries are helpful code collections you can import into your programs to prevent having to reinvent basic functionality.
-- C and C++ have #include <blahblah>
-- helloworld.cpp has #include <cstdio>, a library that that performs input/output ops, such as printing to console.
-- That means, I did not had have to write functionality TO print things to console, that already exists in the cstdio library.
+## How it works
 
-## The Compiler Toolchain
+Every C++ program starts at `main()` and returns an integer exit code to the OS (`0` means success). Standard headers like `#include <cstdio>` give you ready-made tools like `printf` so you don't reinvent console I/O.
 
-### Preprocessor
-- This stage:
-    - Expands #include
-    - Expands #define
-    - Removes comments
-    - Handles conditional compilation (#ifdef)
-- The output of this stage is still C++, just one giant file with all includes pasted in.
-- Preprocessor performs basic source code manipulation.
-- Preprocessor produces a single TRANSLATION UNIT when it finishes processing a source file.
-- A translation unit is a source file AFTER preprocessing.
-- Each translation unit is then passed to the compiler for further processing.
+Building a program happens in four stages:
+1. **Preprocessor:** Expands `#include` and `#define`, strips comments, and turns one source file into a single giant **translation unit**.
+2. **Compiler:** Type-checks that translation unit and turns it into assembly, then an **object file** (`.o`).
+3. **Linker:** Stitches object files together and connects external libraries (like `cstdio` or Raylib) to produce the final executable.
 
-### Compiler
-- Reads a translation unit and generates an OBJECT FILE.
-- Object files contain data and instructions in an intermediate format called object code, that humans wouldn't understand.
-- Compilers work one TRANSLATION UNIT at a time, so each TU corresponds to a single object file.
-- C++ source → assembly code
-- Checks types, syntax, templates, etc.
+**One Definition Rule (ODR):** You can *declare* a function signature in as many files as you want (it generates no machine code), but you can only *define* its body once—otherwise the linker hits a duplicate symbol conflict.
 
-### Assembly
-- Assembly → object file (.o)
-- Now it’s machine code, but not a full program.
+## What can go wrong
 
-### Linker 
-- Generates programs from OBJECT FILES.
-- Linkers are also responsible for finding the libraries you've included within your source code. This is why you need to point the compiler to where your Raylib installation is to compile a game with it in C++.
-- The cstdio library comes as part of the standard C++ library implementation packaged with the clang++ compiler on MacOS.
-- The cstdio HEADER is separate from the cstdio LIBRARY - the header contains information on how to use the library.
-- Combines object files
-- Resolves external symbols (like std::cout)
-- Produces final executable
-- If the linker can't find your code, you get an UNDEFINED SYMBOL error.
+- **Undefined symbol error:** You declared or called a function, but the linker can't find its compiled body or library (for example, forgetting to point the linker at Raylib).
+- **Duplicate definition:** Defining the same non-inline function in two `.cpp` files breaks ODR at link time.
 
-## The One Definition Rule (ODR)
-- In C++, a non-inline function with external linkage must have exactly one definition in the entire program.
-- Declarations can appear many times.
-- Definitions (with external linkage) must appear exactly once.
+## Referenced code
 
+From `hello-world.cpp`:
 
-## Function Declaration vs. Definition
-- A declaration tells the compiler:
-    - The function exists.
-    - Its name.
-    - Its parameter types.
-    - Its return type.
-- It does not provide the body.
-- A definition provides the actual implementation:
-- This generates actual machine instructions in the object file.
+```cpp
+#include <cstdio>
 
-## Why Multiple Declarations Are OK
-- Because declarations don’t generate machine code.
-- They just tell the compiler how to type-check calls.
-- So you can declare the same function in:
-main.cpp
-other.cpp
-math.cpp
-- No machine code is generated from declarations.
+int main() {
+    printf("Hello, World!");
+    return 0;
+}
+```
 
-## Why Multiple Definitions Are Not OK
-- Because definitions generate machine code.
-- And the linker needs: Exactly one global symbol named a given thing.
-- If there are two, it doesn’t know which one is “the real one.” - this is SYMBOL RESOLUTION.
+Evidence: [`hello-world.cpp`](hello-world.cpp), verified via `make verify` in `cabinets/cpp`.
