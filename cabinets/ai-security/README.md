@@ -14,5 +14,7 @@ Mechanisms from my local AI security lab and carefully bounded course notes. The
 | [Task specification and context budgets](concepts/task-specification-and-context/notes.md) | How do prompt structure and context management affect output? | Claude study notes; not a certification claim |
 | [Verifying AI output against evidence](concepts/ai-output-verification/notes.md) | Is the answer both supported and complete enough for its purpose? | Claude Module 3 study; not a hands-on test |
 | [Mapping AI workflows and ownership](concepts/ai-workflow-boundaries/notes.md) | Which steps can AI draft, and where do review and human decisions belong? | Claude Module 4 study; not a deployment |
+| [OpenTelemetry RAG observability](concepts/otel-rag-observability/notes.md) | How do traces, metrics, and correlated logs flow from FastAPI to Grafana? | Lab source; live Tempo, Prometheus, and Loki verified |
+| [OTel + Grafana local stack setup](concepts/otel-local-stack-setup/notes.md) | How do I stand up Collector, Tempo, Prometheus, Loki, and Grafana locally? | Lab Docker Compose; 5 containers and 3 data sources verified |
 
 These are references, not a claim that a keyword RAG prototype is production-ready, that a prompt-injection exploit was demonstrated, or that vendor controls were independently verified.
