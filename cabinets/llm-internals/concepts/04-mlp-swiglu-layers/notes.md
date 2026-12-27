@@ -1,45 +1,44 @@
 ---
-title: "Neural Layers (MLP / SwiGLU)"
-summary: "How each token runs solo through stored knowledge matrices using expand, non-linear gate, and compress."
+title: "Neural Layers / MLP (Stage 4)"
+summary: "How each word steps off the conveyor belt alone to run through stored knowledge, filter weak matches, and pack back down."
 cabinet: "llm-internals"
 order: 4
 status: "reference"
 ---
 
-## The ELI5
+# Neural Layers / MLP (Stage 4)
 
-After Attention delivers cross-token context, each token steps off the Residual Stream **alone** to run through stored knowledge grids--expanding into a wider workspace, filtering out weak matches, and compressing back down. Roughly two-thirds of a dense LLM's parameters live here.
+After Attention brings in context from other words, each word steps off the conveyor belt **by itself** and runs through the model's stored knowledge grids. This is where most of an LLM's size lives.
 
-## Key Terms
+## Step-by-Step
 
-- **MLP / FFN (Multi-Layer Perceptron / Feed-Forward Network):** The per-token knowledge block inside each Transformer layer. Unlike Attention, tokens cannot see each other here.
-- **Matrix Multiplication (`x @ W`):** Running multiple Stage 2 dot products in parallel against side-by-side column detectors parked inside a weight grid ($W$).
-- **Candidate Feature Values:** The raw, unfiltered scores computed by `W_up` for thousands of learned internal properties (e.g., `"is a port number"`, `"relates to SSH"`) *before* the gate decides which ones belong.
-- **SwiGLU (`W_up`, `W_gate`, `W_down`):** The modern three-matrix MLP design that runs a candidate path (`W_up`) in parallel with a gating path (`W_gate` + `SiLU`), multiplies them slot-by-slot, and compresses back down (`W_down`).
-- **Non-Linear Activation (`SiLU` / `ReLU`):** A filter switch that mutes negative/weak matches near `0` and lets strong positive matches pass through.
+1. **Expand into a wider workspace:** The word's vector gets multiplied by two weight grids (`W_up` and `W_gate`), spreading it out into a wider list of candidate features.
+2. **Gate out the noise:** A simple switch (`SiLU` or `ReLU`) looks at the gate side—weak or negative matches get turned down near zero, while strong matches stay open.
+3. **Compress back down:** A third grid (`W_down`) packs the surviving features back to the original conveyor belt width and adds them to the word's running state.
 
-## How It Works
+## Plain-English Terms
 
-1. **Parallel Expand (`W_up` & `W_gate`):** Expands the token vector into a wider intermediate workspace (typically ~2.7x wider) to untangle overlapping concepts.
-2. **Gate Filter (`SiLU(gate) * up`):** Multiplies the activated Gate vector slot-by-slot against the candidate feature values, zeroing out false alarms and amplifying true matches.
-3. **Compress (`W_down`):** Projects active features back down to Residual Stream width so they can be added onto the bus via `+`.
+- **MLP (feed-forward layer):** The per-word knowledge block inside each layer. Words cannot see each other here.
+- **Matrix multiplication:** Just checking one list of numbers against lots of stored pattern columns at the same time.
+- **Non-linear gate (`SiLU` / `ReLU`):** An on/off dimmer switch. Without it, stacking 40 layers of grids would collapse mathematically into one giant flat grid.
 
 ## Referenced Code
 
 ```python
-# Core element-wise gating step (with simple ReLU shown for clarity)
-def relu(v: float) -> float:
-    return max(0.0, v)
+# Simple gate filter: mute negative matches, let positive matches pass
+def relu(x):
+    return max(0.0, x)
 
-def gate_features(gate_raw: list[float], up_candidates: list[float]) -> list[float]:
-    return [relu(g) * u for g, u in zip(gate_raw, up_candidates)]
+def gate_features(gate_scores, candidate_features):
+    return [relu(g) * c for g, c in zip(gate_scores, candidate_features)]
 ```
 
 ## What Can Go Wrong
 
-- **Dropping non-linearity:** Without `SiLU` or `ReLU`, stacking 40 matrix multiplications mathematically collapses into a single linear equation. *Guardrail:* Keep a non-linear switch inside every MLP block.
-- **Shape mismatch:** When multiplying `(Rows_A x Cols_A) @ (Rows_B x Cols_B)`, inner numbers must match (`Cols_A == Rows_B`). *Guardrail:* Check matrix shapes before debugging math values.
+- **Matrix shape mismatch:** When multiplying two grids, the inner dimensions must line up (`cols of A == rows of B`). *Fix:* Check shapes before chasing math bugs.
+- **No activation switch:** Removing the gate/switch turns the whole deep stack into a single linear equation that cannot learn complex rules.
 
 ## Evidence
 
 - **Source:** Lab notebook *AI/ML Systems: Deep Understanding* (Stage 4 notes).
+- **Boundary:** Shows the SwiGLU expand-gate-compress pattern using `ReLU` for readability.

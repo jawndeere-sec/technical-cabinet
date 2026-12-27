@@ -1,45 +1,43 @@
 ---
-title: "Prediction & Decoding (The Exit)"
-summary: "How the last token exits through Unembedding, Temperature, tail filters, and state-machine logit masking."
+title: "Prediction & Decoding (Stage 5)"
+summary: "How the last word at the top scores every word in the dictionary, trims junk options, and picks one output token."
 cabinet: "llm-internals"
 order: 5
 status: "reference"
 ---
 
-## The ELI5
+# Prediction & Decoding (Stage 5)
 
-Only the **last token** exits the top of the stack to score the entire vocabulary, trim weird long-tail words, and draw one next token using deterministic C++ runtime code--no neural network weights are modified here.
+Once the prompt reaches the very top of the stack, only the **last word** steps out to guess what comes next. This entire stage is regular runtime code picking one token—no neural network weights change here.
 
-## Key Terms
+## Step-by-Step
 
-- **Unembedding Matrix ($W_U$):** The exit table flipped sideways from Layer 0; multiplies the final token vector against all ~150k vocabulary words to produce raw logits. *(Often weight-tied with $W_E$ in smaller models to save memory.)*
-- **Temperature ($T$):** A confidence dial that divides raw logits (`logit / T`) *before* Softmax. Low $T$ (`0.1-0.3`) stretches gaps for predictable output; high $T$ (`1.2-2.0`) flattens odds for variety; `T = 0` skips sampling and picks #1 (**greedy decoding**).
-- **Top-K / Top-P / Min-P:** Tail-trimming filters run *after* Softmax. **Top-K** keeps a fixed count of top words. **Top-P (Nucleus)** keeps the smallest group summing to $P$ (e.g., `90%`). **Min-P** drops any word weaker than a fraction of the #1 leader.
-- **Renormalization:** Rescaling surviving candidate probabilities after trimming the tail so they add back up to `1.0` (`token_prob / sum_of_survivors`).
-- **State Machine Parser (FSM):** A deterministic rulebook that occupies one named syntax mode (state) at a time and defines the exact legal next tokens (**logit masking**).
-- **`<EOS>` (End of Sequence):** A special stop token inside the vocabulary that tells the loop to halt generation.
+1. **Score the whole dictionary:** The last word is multiplied against the Unembedding matrix to give a raw score (logit) to every word in the model's vocabulary.
+2. **Apply Temperature:** Divide the raw scores by Temperature before Softmax. Lower numbers make the top guess pull further ahead; higher numbers flatten the odds for more variety. At `0`, just take the #1 winner.
+3. **Block illegal tokens (for JSON / schemas):** A rule-following parser (state machine) checks what characters are legally allowed next and sets illegal tokens to negative infinity so they get a `0%` chance.
+4. **Trim the noisy tail:** Run Softmax, then drop low-probability junk using `Top-K`, `Top-P`, or `Min-P`, and rescale the leftovers so they add back up to `100%`.
+5. **Roll and repeat:** Pick one winning token, stream it out, append it to the prompt, and repeat until the model emits `<EOS>` (stop).
 
-## How It Works
+## Plain-English Terms
 
-1. Only Token #`N` (the last position) enters $W_U$ to produce raw logits across the vocabulary.
-2. Optional repetition penalties subtract points from recently used words, then logits are divided by Temperature ($T$).
-3. **Structured Outputs (Logit Masking):** Before Softmax, a state machine parser (e.g., GBNF / JSON Schema) overwrites every syntax-breaking token's logit with $-\infty$ so $e^{-\infty} = 0$ (`0%` chance).
-4. Softmax converts logits to percentages, truncation filters chop the noisy tail and renormalize, and a seeded PRNG draws **1 winning Token ID**--appending it back into Layer 0 via the KV cache until `<EOS>`.
+- **Temperature:** A knob controlling how confident or varied the picks are.
+- **Renormalization:** After chopping off tail words, dividing each survivor by the new total so the percentages add back up to `100%`.
+- **Logit masking:** Setting forbidden tokens to `-inf` before Softmax so they cannot be picked.
 
 ## Referenced Code
 
 ```python
-# State machine syntax guardrail before Softmax (Stage 5)
-def mask_illegal_tokens(logits: list[float], legal_ids: set[int]) -> list[float]:
+# Force valid syntax by setting illegal next tokens to -inf before Softmax
+def mask_illegal_tokens(logits, legal_token_ids):
     return [
-        score if token_id in legal_ids else float("-inf")
+        score if token_id in legal_token_ids else float("-inf")
         for token_id, score in enumerate(logits)
     ]
 ```
 
 ## What Can Go Wrong
 
-- **Relying on `temperature = 0` for valid JSON:** Greedy decoding still predicts syntax by probability and can emit trailing commas or unclosed braces. *Guardrail:* Enforce a grammar or JSON schema with logit masking.
+- **Expecting `temperature = 0` to guarantee valid JSON:** Picking the highest-scoring token still relies on guesses and can still drop a closing brace or add a trailing comma. *Fix:* Use grammar or JSON schema logit masking.
 
 ## Evidence
 

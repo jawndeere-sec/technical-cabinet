@@ -1,53 +1,49 @@
 ---
 title: "LLM Pipeline in a Nutshell (Overview)"
-summary: "How a prompt moves bottom-to-top through a frozen stack of number grids during inference, plus where offline training fits in."
+summary: "A plain-English map of how a prompt moves bottom-to-top through an LLM during chat, and where training fits in."
 cabinet: "llm-internals"
 order: 0
 status: "reference"
 ---
 
-## The ELI5
+# LLM Pipeline in a Nutshell (Overview)
 
-An LLM is a frozen stack of number grids that reads your prompt bottom-to-top, lets words share context, checks stored patterns solo, and rolls a filtered weighted die to pick the next word. This drawer maps the full pipeline conceptually; it does not cover specific model benchmarks or hardware throughput.
+An LLM is a frozen stack of number grids. It reads your prompt from bottom to top, lets words share context, checks stored patterns one word at a time, and picks the next word. Nothing inside the model learns or changes while you chat.
 
-## Key Terms
-
-- **Model (On Disk):** The static bundle of three files: **learned weight matrices** (~99.9% of the file size), **tokenizer rules** (`tokenizer.json`), and the **layer-shape blueprint** (`config.json`).
-- **Inference Engine:** Runtime software (like Ollama, `llama.cpp`, or vLLM) that loads the model file and executes matrix math, Softmax, sampling, and the KV cache.
-- **Residual Stream:** The central vertical bus of numbers that a prompt's vectors ride up from Layer 0 to the top exit. Attention and MLP blocks read from it and add their updates back onto it.
-- **Inference vs. Training:** **Inference** is a read-only forward pass (bottom to top) with frozen weights. **Training** is a round trip (forward -> loss -> backward) that updates weights offline.
-- **Open-Weight Model:** A model whose trained parameter matrices are downloadable for local execution, even if its training dataset and code stay private.
-
-## How It Works
+## The 6 Steps
 
 ```text
-[Text]
+[Your Prompt]
   |
-  v  1. Tokens & Embeddings (Layer 0: text -> IDs -> vectors + position)
+  v  Stage 1: Turn text into IDs and starting lists of numbers (with word order)
   |
-  +-> 2. Attention (cross-token routing: Q, K, V)
-  |   3. Normalization & Softmax (raw scores -> % summing to 100%)
-  |   4. MLP / SwiGLU (solo per-token knowledge lookup & gate)
-  +-- (Repeated N layers tall -- weights stay frozen during inference)
+  +-> Stage 2: Attention (words look backward and share context)
+  |   Stage 3: Softmax (turn messy scores into percentages adding to 100%)
+  |   Stage 4: MLP / SwiGLU (each word checks stored knowledge alone)
+  +-- Repeat Stages 2-4 dozens of times going up the stack
   |
-  v  5. Prediction & Decoding (W_U -> Temperature -> Softmax -> Filter -> Sample)
-[Next Token] --> appended to prompt & looped via KV Cache until <EOS>
+  v  Stage 5: Pick one next word at the top, add it to the prompt, and repeat
 
-(Offline only) 6. Training: Loss -> Backprop (top -> bottom) -> Gradient Descent
+(Offline only)
+  Stage 6: Training (guess -> score how wrong -> walk backward -> nudge weights)
 ```
 
-- **Stateless between requests:** During inference, the model resets to the same frozen weights on every new API call.
-- **Two hardware phases:** **Prefill** processes your entire prompt in parallel to populate the KV cache (usually compute-bound). **Decode** generates one token at a time while reading weights and cached vectors from memory (usually memory-bandwidth-bound).
+## Plain-English Terms
+
+- **Model (on disk):** Just three static files—the giant grids of learned numbers (weights), the dictionary that chops text into tokens (`tokenizer.json`), and the blueprint for how many layers it has (`config.json`).
+- **Inference engine:** The app (like Ollama or `llama.cpp`) that loads the model file and runs the math.
+- **Residual stream:** The shared vertical conveyor belt that carries each word's list of numbers up from the bottom layer to the top.
+- **Inference vs. training:** Inference only reads the frozen numbers and goes bottom-to-top. Training unlocks the numbers and goes forward, then backward, to improve them.
 
 ## Referenced Code
 
 ```python
-# Conceptual forward loop during inference (frozen weights, no gradients)
+# What a chat loop actually does: run Stages 1-5 once per new token
 def generate(prompt_tokens, model, kv_cache, max_tokens=256):
     tokens = list(prompt_tokens)
     for _ in range(max_tokens):
-        logits = model.forward_readonly(tokens[-1], kv_cache)  # Stages 1-5
-        next_id = sample_next_token(logits)
+        scores = model.forward_readonly(tokens[-1], kv_cache)
+        next_id = pick_next_token(scores)
         if next_id == model.eos_token_id:
             break
         tokens.append(next_id)
@@ -56,9 +52,9 @@ def generate(prompt_tokens, model, kv_cache, max_tokens=256):
 
 ## What Can Go Wrong
 
-- **Treating inference like it learns:** New facts told to the model in chat only live in the temporary session context and vanish in a fresh chat. *Guardrail:* Inject persistent facts via RAG or system prompts on every call.
+- **Expecting the model to remember between chats:** Because the weights are frozen, facts you teach it in a chat only live in that session's temporary memory. Once you open a new chat, they are gone. *Fix:* Pass important facts in your prompt or via RAG every time.
 
 ## Evidence
 
 - **Source:** Physical lab notebook *AI/ML Systems: Deep Understanding* (Pages 1-7).
-- **Boundary:** Conceptual architecture map only--no PyTorch training runs or local throughput benchmarks attached.
+- **Boundary:** Conceptual overview only—no hardware benchmarks or training runs included.

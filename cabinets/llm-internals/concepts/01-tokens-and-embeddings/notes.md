@@ -1,46 +1,46 @@
 ---
-title: "Tokens & Embeddings (Layer 0)"
-summary: "How raw text is chopped into fixed integer IDs and mapped to starting vectors plus a position signal."
+title: "Tokens & Embeddings (Stage 1)"
+summary: "How raw text gets chopped into number IDs, turned into starting lists of numbers, and tagged with word order."
 cabinet: "llm-internals"
 order: 1
 status: "reference"
 ---
 
-## The ELI5
+# Tokens & Embeddings (Stage 1)
 
-Before any math happens, raw text is chopped into fixed integer IDs and mapped to starting lists of numbers (vectors) plus a position signal so word order is preserved. This covers LLM input encoding at Layer 0, not standalone RAG embedding models.
+Computers cannot do math on letters. Stage 1 chops your text into chunks, gives each chunk an ID number, looks up a starting list of numbers for it, and tags where it sits in the sentence.
 
-## Key Terms
+## Step-by-Step
 
-- **Tokenizer (`tokenizer.json`):** The dictionary and merge rules that chop raw text into subword chunks (**tokens**) and assign each chunk a fixed integer ID.
-- **Vector / Embedding:** A list of numbers representing a token's starting meaning in concept space.
-- **Built-in Embedding Table ($W_E$):** The lookup table inside Layer 0 of the LLM that maps each Token ID to its starting vector. *(External models like `nomic-embed-text` are separate standalone encoders for RAG search, not used inside `qwen3:14b`.)*
-- **Positional Signal:** A sequence encoding added to each token vector so the model distinguishes word order (e.g., `"Check port 22"` vs. `"22 port Check"`).
+1. **Chop the text into tokens:** The tokenizer splits your prompt into common words or word pieces (for example, `"port"` or `"ing"`) and assigns each piece a fixed ID number.
+2. **Look up a starting vector:** The model opens a built-in table at Layer 0 and grabs the row of numbers assigned to that ID. Those numbers are the model's starting representation of the word's meaning.
+3. **Add word order:** Because a list of words alone loses sequence, the model adds a position signal so `"Check port 22"` is different from `"22 port Check"`.
 
-## How It Works
+## Plain-English Terms
 
-1. The tokenizer splits your prompt into subword chunks and converts each chunk into its exact integer ID.
-2. Layer 0 looks up each ID's row inside $W_E$ to pull its starting vector onto the bottom of the Residual Stream.
-3. The positional signal attaches order information so Attention layers know which tokens came earlier or later.
+- **Token:** A word or piece of a word that the model reads as one unit.
+- **Embedding (vector):** Just a list of numbers representing what a token means.
+- **Built-in embedding table:** The lookup table baked into Layer 0 of the LLM. This is separate from external RAG embedding models like `nomic-embed-text`.
+- **Position signal:** Extra math that tells later layers where each token appeared in the sentence.
 
 ## Referenced Code
 
 ```python
-# Minimal conceptual lookup at Layer 0
-def embed_tokens(token_ids: list[int], W_E: list[list[float]], pos_vectors: list[list[float]]):
+# Look up each token's starting list of numbers and add its position
+def embed_tokens(token_ids, embedding_table, position_vectors):
     stream = []
     for pos, tid in enumerate(token_ids):
-        base_vec = W_E[tid]
-        pos_vec = pos_vectors[pos]
-        stream.append([b + p for b, p in zip(base_vec, pos_vec)])
+        word_vec = embedding_table[tid]
+        pos_vec = position_vectors[pos]
+        stream.append([w + p for w, p in zip(word_vec, pos_vec)])
     return stream
 ```
 
 ## What Can Go Wrong
 
-- **Mismatched tokenizer and weights:** Running weights without their exact `tokenizer.json` looks up the wrong rows in $W_E$ and produces gibberish. *Guardrail:* Bundle weights, tokenizer, and `config.json` together (e.g., inside a `.gguf` file).
+- **Wrong tokenizer for the model:** If you pair a model's weights with the wrong `tokenizer.json`, every word ID points to the wrong row in the table and outputs nonsense. *Fix:* Keep weights, tokenizer, and config bundled together (like in a `.gguf` file).
 
 ## Evidence
 
 - **Source:** Lab notebook *AI/ML Systems: Deep Understanding* (Stage 1 notes).
-- **Boundary:** Conceptual lookup pattern only; omits RoPE rotary math details used in modern decoders.
+- **Boundary:** Covers the plain-English lookup concept; skips rotary position math (RoPE).

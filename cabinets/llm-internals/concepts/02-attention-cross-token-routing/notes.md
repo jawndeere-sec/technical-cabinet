@@ -1,47 +1,44 @@
 ---
-title: "Attention (Cross-Token Routing)"
-summary: "How tokens look backward using Q, K, and V vectors to score relevance and blend context without peeking ahead."
+title: "Attention (Stage 2)"
+summary: "How the current word looks backward at earlier words, scores which ones matter, and blends their context."
 cabinet: "llm-internals"
 order: 2
 status: "reference"
 ---
 
-## The ELI5
+# Attention (Stage 2)
 
-Attention lets the current token look backward at earlier words, score which ones matter right now, and blend their meaning into its own vector. This is the only stage where tokens communicate with each other.
+Stage 2 is the only place in the model where words talk to each other. The current word looks backward at earlier words, figures out which ones are relevant, and mixes their meaning into its own list of numbers.
 
-## Key Terms
+## Step-by-Step
 
-- **Query ($Q$):** What the current token is *looking for* in earlier tokens.
-- **Key ($K$):** The *label* each earlier token advertises so Queries can match against it.
-- **Value ($V$):** The *meaning backpack* each earlier token carries, which gets blended once scores are set.
-- **Dot Product:** The compatibility calculation between a Query and a Key--multiplying matching slots together and adding the results into one raw score.
-- **Causal Mask:** The rule in decoder LLMs that prevents a token from peeking at future tokens; it can only attend backward.
-- **KV Cache:** Temporary RAM/VRAM scratchpad storing previously computed $K$ and $V$ vectors so the model doesn't re-read your whole prompt on every generated word.
+1. **Give earlier words a label and a backpack:** Every earlier word stores a **Key** (what it is about) and a **Value** (the meaning it carries).
+2. **Send a question backward:** The current word creates a **Query** (what it is looking for right now).
+3. **Score the matches:** The model compares the Query to each earlier Key by multiplying matching slots and adding them up (a **dot product**). Higher score means a better match.
+4. **Blend the backpacks:** Those scores are turned into percentages adding to 100% (Stage 3), and the model mixes the earlier Value backpacks together using those percentages.
 
-## How It Works
+## Plain-English Terms
 
-1. Every earlier token stores its Key ($K$) and Value ($V$) vectors.
-2. The current token computes a dot product between its Query ($Q$) and every earlier Key ($K$) to produce raw relevance scores.
-3. Those raw scores pass through Softmax (Drawer 3) to become positive percentages totaling 100%.
-4. Attention blends the Value ($V$) vectors using those weights and adds the result onto the current token's Residual Stream vector.
+- **Query / Key / Value:** What the current word is *looking for* (Query), the *label* each earlier word advertises (Key), and the *content* it hands over if matched (Value).
+- **Causal mask:** The rule that stops a word from peeking ahead at future words—it can only look backward.
+- **KV cache:** A temporary scratchpad in RAM that saves earlier Keys and Values so the model does not have to re-read your whole prompt every time it generates one new word.
 
 ## Referenced Code
 
 ```python
-# Single-token dot-product scoring against cached Keys
-def dot(a: list[float], b: list[float]) -> float:
+# Compare the current Query against every saved Key
+def dot(a, b):
     return sum(x * y for x, y in zip(a, b))
 
-def attention_scores(query: list[float], cached_keys: list[list[float]]) -> list[float]:
+def attention_scores(query, cached_keys):
     return [dot(query, k) for k in cached_keys]
 ```
 
 ## What Can Go Wrong
 
-- **KV cache memory creep:** Long conversations grow the temporary K/V scratchpad linearly in unified memory alongside model weights. *Guardrail:* Cap context length (`num_ctx`) to what the task actually needs.
+- **Running out of memory on long chats:** The KV cache grows steadily as your conversation gets longer, competing with the model weights for RAM. *Fix:* Cap the context window (`num_ctx`) to what you actually need.
 
 ## Evidence
 
 - **Source:** Lab notebook *AI/ML Systems: Deep Understanding* (Stage 2 notes).
-- **Boundary:** Single-head intuition only; real models run many heads in parallel and scale dot products by $\sqrt{d_k}$.
+- **Boundary:** Single-head intuition only; real models run many attention heads in parallel.
